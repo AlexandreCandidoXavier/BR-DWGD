@@ -15,14 +15,6 @@ path_var = '/home/alexandre/Dropbox/grade_2020/grade_beta/data/netcdf_new_dtype/
 ETo = xr.open_mfdataset(path_var + 'ETo*.nc', chunks={'time': 300})
 prec = xr.open_mfdataset(path_var + 'pr*.nc', chunks={'time': 300})
 
-# criando mascara para o continente e mar
-mask_ocean = 2 * np.ones(prec['pr'].shape[1:]) * np.isnan(prec['pr'].isel(time=0))
-mask_land = 1 * np.ones(prec['pr'].shape[1:]) * ~np.isnan(prec['pr'].isel(time=0))
-mask_array = (mask_ocean + mask_land).values
-
-# incorporando mascara em ETo
-ETo.coords['mask'] = xr.DataArray(mask_array, dims=('latitude', 'longitude'))
-
 # definindo limites estaduais
 states = cfeature.STATES.with_scale('50m')
 
@@ -30,8 +22,12 @@ states = cfeature.STATES.with_scale('50m')
 # reamostrando para a media mensal diaria
 date_start, date_end = '1980-01-01', '2009-12-31'
 
-EToSlice = ETo['ETo'].loc[dict(time=slice(date_start, date_end))].resample(time='ME').mean('time')
-precSlice = prec['pr'].loc[dict(time=slice(date_start, date_end))].resample(time='ME').mean('time')
+EToSlice = ETo['ETo'] \
+                  .loc[dict(time=slice(date_start, date_end))] \
+                  .resample(time='ME', skipna=False).mean('time')
+precSlice = prec['pr'] \
+                   .loc[dict(time=slice(date_start, date_end))] \
+                   .resample(time='ME').mean('time')
 
 # agrupando nas estacoes ('DJF', 'MAM', 'JJA', 'SON')
 EToSeason = EToSlice.groupby('time.season').mean(dim='time')
@@ -46,15 +42,15 @@ fig, axes = plt.subplots(nrows=4, ncols=3,
                          subplot_kw={'projection': ccrs.PlateCarree()})
 
 for i, season in enumerate(('DJF', 'MAM', 'JJA', 'SON')):
-    precSeason.where(ETo.mask == 1).sel(season=season).plot(
+    precSeason.sel(season=season).plot(
         ax=axes[i, 0], transform=ccrs.PlateCarree(), cmap='Spectral',
         vmin=0, vmax=10, extend='both',)
 
-    EToSeason.where(ETo.mask == 1).sel(season=season).plot(
+    EToSeason.sel(season=season).plot(
         ax=axes[i, 1],  transform=ccrs.PlateCarree(), cmap='Spectral_r',
         vmin=2, vmax=6, extend='both',)
 
-    diff.where(ETo.mask == 1).sel(season=season).plot(
+    diff.sel(season=season).plot(
         ax=axes[i, 2],  transform=ccrs.PlateCarree(), cmap='RdBu',
         vmin=-5, vmax=5, extend='both',)
 
